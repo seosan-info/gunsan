@@ -1415,7 +1415,7 @@ body.lock{overflow:hidden}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const ROUTE_NOS = ["112", "113", "140", "141", "150", "152", "160", "162", "203", "220", "262", "264", "272", "273", "275", "300", "311", "351", "353", "360", "361", "363", "370", "371", "373", "374", "376", "380", "383", "384", "385", "386", "387", "411", "420", "670", "931"];
+const ROUTE_NOS = ["1", "2", "3", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "24", "25", "27", "28", "30", "31", "32", "33", "34", "35", "36", "37", "40", "41", "42", "43", "44", "52", "53", "54", "58", "59", "60", "61", "71", "72", "81", "82", "83", "85", "86", "88", "89", "98", "99", "1000", "2000"];
 /* ── 군산공용버스터미널 출발 시외·고속·공항 (2026. 12. 1. 확인) ─────
    · 출발 시각은 군산공용버스터미널 공식 배차시간표와 버스타고·코버스 조회(2026. 12. 2. 기준)를
      대조해 정리한 참고값입니다. 요일·계절에 따라 달라질 수 있습니다.
@@ -2142,19 +2142,26 @@ const BANDS = [['am','오전','12시 전'],['pm','오후','12시 ~ 18시'],['ev'
 const bandOf = t => { const h = parseInt(String(t).slice(0, 2), 10); return h < 12 ? 'am' : (h < 18 ? 'pm' : 'ev'); };
 const ROUTE_SET = new Set(ROUTE_NOS);
 const routeKey = no => String(no || '').replace(/[^0-9]/g, '');
+/* TAGO는 1, 표에는 01 — 같은 노선으로 맞춘다 */
+const rnKey = no => routeKey(no).replace(/^0+(?=\d)/, '');
 /* 카카오맵 버스: 군산 시내버스 실시간 위치(노선별 도착·차량 위치) */
-const kakaoBusUrl = no => 'https://map.kakao.com/?map_type=TYPE_MAP&mode=bus&urlLevel=10&urlX=366857&urlY=939705&q=' + encodeURIComponent('군산 ' + no + '번버스');
+const kakaoBusUrl = no => 'https://map.kakao.com/?map_type=TYPE_MAP&mode=bus&urlLevel=8&urlX=440648&urlY=686148&q=' + encodeURIComponent('군산 ' + no + '번버스');
 function liveBtn(no, cls){
-  const k = routeKey(no);
+  const k = rnKey(no);
   if (!k) return '';
   const tip = k + '번 버스 실시간 위치 — 카카오맵에서 지금 어디 있는지 확인';
   return `<a class="${cls || 'rtbtn'} live" href="${kakaoBusUrl(k)}" target="_blank" rel="noopener" title="${tip}" aria-label="${tip}">실시간 위치</a>`;
 }
 
 function routeBtn(no){
-  const k = routeKey(no);
+  const k = rnKey(no);
   if (!k || !ROUTE_SET.has(k)) return '<span class="rtna">—</span>';
   return `<span class="rtmaps"><button class="rtbtn" type="button" data-route="${k}" aria-label="${k}번 노선도 보기">노선도</button>${liveBtn(k)}</span>`;
+}
+function routeMapBtn(no){
+  const k = rnKey(no);
+  if (!k || !ROUTE_SET.has(k)) return '<span class="rtna">—</span>';
+  return `<button class="rtbtn" type="button" data-route="${k}" title="${k}번 노선도·정류장 지도·실시간 버스 위치" aria-label="${k}번 노선도 보기">노선도</button>`;
 }
 function rnoCell(no){
   const raw = String(no == null ? '' : no).trim();
@@ -2204,18 +2211,22 @@ function busCount(sub){
 function renderBus(){ if (state.sub === 'inter') renderInter(); else renderCity(); }
 
 function renderCity(){
-  el.count.innerHTML = '';
-  const rows = BUS.city.map(r => `<tr><td class="xt0"><b>${r.no}</b></td><td class="xc">`
+  const rows = BUS.city;
+  el.count.innerHTML = `<span class="where">군산 시내버스</span> <b>${rows.length}</b>개 노선을 정리했습니다`;
+  const trs = rows.map(r => `<tr><td class="xt0"><b>${r.no}</b></td><td class="xc">`
     + `<span class="xvia"><b>${r.from} → ${r.to}</b></span>`
     + `<span class="xvia">${r.via}</span>`
-    + `<span class="xvia">배차 ${r.head}</span></td></tr>`).join('');
-  el.list.innerHTML = busCard('군산 시내버스 노선', BUS.city.length + '개',
-    `<div class="xtbox">
-       <p class="xthead"><span class="xdir go">노선</span><span class="xpath">기점 → 종점 · 주요 경유지 · 배차간격</span><span class="tcnt">${BUS.city.length}개</span></p>
-       <table class="xtab ct"><thead><tr><th>노선</th><th>기점 → 종점 · 경유지</th></tr></thead>
-         <tbody>${rows}</tbody></table>
-     </div>`)
+    + `<span class="xvia">배차 ${r.head}</span></td>`
+    + `<td class="xmap">${routeMapBtn(r.no)}</td></tr>`).join('');
+  el.list.innerHTML = nsShell()
+    + busCard('군산 시내버스 노선', rows.length + '개', `
+       <div class="xtbox">
+         <p class="xthead"><span class="xdir go">노선</span><span class="xpath">기점 → 종점 · 주요 경유지 · 배차간격</span><span class="tcnt">${rows.length}개</span></p>
+         <table class="xtab ct"><thead><tr><th>노선</th><th>기점 → 종점 · 경유지</th><th class="thmap">노선도</th></tr></thead>
+           <tbody>${trs}</tbody></table>
+       </div>`)
     + `<div style="padding:10px 4px 4px;color:var(--muted);font-size:12.5px;line-height:1.6">군산시내버스 공동관리위원회(군산여객·우성여객) 공동배차. 운임은 교통카드 기준 일반 1,650원·청소년 1,300원·어린이 800원이고, 환승은 무료입니다. 노선·배차는 2026년 기준이며 바뀔 수 있습니다.</div>`;
+  nstopBind();
 }
 
 /* ── 군산터미널 출발 노선: 검색 · 시간대/종류 필터 · 카드 ───────────── */
@@ -2946,18 +2957,18 @@ const NSTOP = {
   busy: false, timer: null, at: null, note: '', auto: false, autoTried: false,
   pickKey: 'gunsan_stop_sel',   /* 마지막으로 고른 정류장 */
   mode: 'idle',                     /* idle | near(내 위치) | stop(고른 정류장) */
-  sel: null, denied: false, all: null
+  sel: null, denied: false, all: null, srTimer: null, srList: []
 };
-const NS_DEF = { lat: 35.9674, lng: 126.7368 };   /* 군산 시내 중심(예천동) — 위치를 못 받을 때 */
-const NS_CITY = '35010';                          /* 군산시 TAGO cityCode — 도착정보·정류장 호출에 항상 붙인다 */
-const NS_DEF_LABEL = '군산 시내 중심(예천동)';
+const NS_DEF = { lat: 35.9674, lng: 126.7368 };   /* 군산 시내 중심(시청 앞) — 위치를 못 받을 때 */
+const NS_CITY = '35020';                          /* 군산시 TAGO cityCode — 도착정보·정류장 호출에 항상 붙인다 (실측: 정류장 1,693곳·버스 55노선 응답) */
+const NS_DEF_LABEL = '군산 시내 중심(시청 앞)';
 /* 주요 거점 칩 — 화면에는 알기 쉬운 이름을, 조회에는 TAGO 정류장 이름을 쓴다 */
 const NS_HUBS = [
-  { t:'군산공용버스터미널', ns:['군산공용버스터미널'] },
-  { t:'호수공원', ns:['호수공원'] },
+  { t:'터미널', ns:['시외버스터미널','팔마광장.터미널','팔마광장터미널'] },
+  { t:'군산역', ns:['군산역'] },
+  { t:'은파호수공원', ns:['은파호수공원'] },
   { t:'군산의료원', ns:['군산의료원'] },
-  { t:'롯데마트', ns:['롯데마트'] },
-  { t:'1호광장', ns:['1호광장'] }
+  { t:'롯데마트', ns:['롯데마트'] }
 ];
 const nsEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const nsPad = n => (n < 10 ? '0' : '') + n;
@@ -2970,14 +2981,21 @@ function nsDistance(a, b, c, d){
     + Math.cos(a * P) * Math.cos(c * P) * Math.sin((d - b) * P / 2) * Math.sin((d - b) * P / 2);
   return 2 * R * Math.asin(Math.sqrt(x));
 }
-/* Worker 프록시 → TAGO items 배열 */
-function nsItems(path, params){
+/* Worker 프록시 → TAGO items 배열
+   · TAGO는 초당 요청 제한(코드 23)·동시 세션 제한(30)이 잦아, 오류 응답이면 1초 뒤 한 번 더 부른다. */
+function nsItems(path, params, left){
   const q = new URLSearchParams();
   for (const k in params) if (params[k] != null) q.set(k, params[k]);
   return fetch(NSTOP.api + path + '&' + q.toString() + '&_=' + Date.now(), { cache:'no-store' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(j => {
-      const it = j && j.response && j.response.body && j.response.body.items;
+      const h = j && j.response && j.response.header;
+      if (!h || (h.resultCode && h.resultCode !== '00')){
+        const msg = (h && (h.resultMsg || h.resultCode)) || 'TAGO 오류 응답';
+        if (left === undefined) return new Promise(ok => setTimeout(ok, 1000)).then(() => nsItems(path, params, 0));
+        throw new Error(msg);
+      }
+      const it = j.response.body && j.response.body.items;
       let v = (it && it.item !== undefined) ? it.item : it;
       if (Array.isArray(v)) return v;
       return (v && typeof v === 'object') ? [v] : [];
@@ -3021,7 +3039,7 @@ function nsStops(){
 }
 /* 노선 정류장 순서 — 6시간 캐시 */
 function nsRouteStops(rid){
-  const key = 'seosancity_rs_' + rid;
+  const key = 'gunsan_rs_' + rid;
   try {
     const raw = localStorage.getItem(key);
     if (raw){
@@ -3029,7 +3047,7 @@ function nsRouteStops(rid){
       if (o && o.v && Date.now() - o.t < 6 * 3600 * 1000) return Promise.resolve(o.v);
     }
   } catch(e){}
-  return nsItems('BusRouteInfoInqireService/getRouteAcctoThrghSttnList', { routeId:rid, numOfRows:400 })
+  return nsItems('BusRouteInfoInqireService/getRouteAcctoThrghSttnList', { cityCode:NS_CITY, routeId:rid, numOfRows:400 })
     .then(list => {
       const v = list.map(s => ({ nodeid:String(s.nodeid || ''), nodenm:String(s.nodenm || ''), nodeord:Number(s.nodeord) || 0 }));
       try { localStorage.setItem(key, JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
@@ -3093,29 +3111,68 @@ function nsHubState(){
     b.setAttribute('aria-pressed', (h && h.t === cur) ? 'true' : 'false');
   });
 }
+/* 정류소명 검색 — 부분 일치(예: '터미널'). 전체 목록(약 1,700곳)을 받지 않아 빠르다. */
+function nsStopsByName(q){
+  return nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:NS_CITY, nodeNm:q, numOfRows:30, pageNo:1 })
+    .then(list => list.map(s => ({ id:String(s.nodeid || ''), nm:String(s.nodenm || '').trim(), no:String(s.nodeno || ''),
+      lat:Number(s.gpslati), lng:Number(s.gpslong) })).filter(s => s.id && s.nm && isFinite(s.lat) && isFinite(s.lng)));
+}
+const nsNodesOf = list => list.map(s => ({ id:s.id, nm:s.nm, no:s.no, distance:0, lat:s.lat, lng:s.lng, live:0 }));
+/* 거점 칩 → 이름이 같은 정류장들(예: 시외버스터미널 2곳)을 이름 검색으로 모은다 */
+function nsLookupGroup(names, label){
+  const key = 'gunsan_hub_' + label;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw){
+      const o = JSON.parse(raw);
+      if (o && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000)
+        return Promise.resolve({ name: label, distance: 0, nodes: o.v, live: false });
+    }
+  } catch(e){}
+  const out = [], seen = {};
+  const step = i => {
+    if (i >= names.length || out.length) return Promise.resolve();
+    return nsStopsByName(names[i]).then(list => {
+      list.filter(s => s.nm === names[i]).forEach(s => { if (!seen[s.id]){ seen[s.id] = 1; out.push(s); } });
+    }).catch(() => {}).then(() => (out.length ? null : step(i + 1)));
+  };
+  return step(0).then(() => {
+    if (!out.length) return null;
+    const nodes = nsNodesOf(out);
+    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), v: nodes })); } catch(e){}
+    return { name: label, distance: 0, nodes: nodes, live: false };
+  });
+}
+/* 정류장 묶음을 화면에 올리고 도착정보를 채운다 */
+function nsUseGroup(g){
+  NSTOP.groups = [g]; NSTOP.gi = 0; NSTOP.dirs = []; NSTOP.at = null; NSTOP.auto = false; NSTOP.busy = false;
+  nstopLoad(false);
+  nstopStart();
+}
 /* 고른 정류장(또는 거점)으로 전환 */
 function nsPickStop(st){
   const box = document.getElementById('nstopBody');
+  const label = st.label || st.nm;
   NSTOP.mode = 'stop';
-  NSTOP.sel = { nm: st.nm, id: st.id || '', label: st.label || st.nm, hub: (st.hub && st.hub.t) || '', lat: st.lat, lng: st.lng, no: st.no || '' };
+  NSTOP.sel = { nm: st.nm, id: st.id || '', label: label, hub: (st.hub && st.hub.t) || '', lat: st.lat, lng: st.lng, no: st.no || '' };
   NSTOP.groups = []; NSTOP.gi = 0; NSTOP.dirs = []; NSTOP.at = null; NSTOP.auto = false; NSTOP.note = '';
   NSTOP.denied = false;
   nsSavePick(NSTOP.sel);
-  nsBar('‘' + (st.label || st.nm) + '’ 도착정보를 확인하는 중…', true);
+  nsBar('‘' + label + '’ 도착정보를 확인하는 중…', true);
   if (box) box.innerHTML = '<p class="nstop-wait">정류장 정보를 불러오는 중…</p>';
   nsHubState();
-  nsStops().then(all => {
-    NSTOP.all = all;
-    const g = st.hub ? nsHubGroup(all, st.hub) : nsStopGroup(all, st);
-    if (!g.nodes.length) throw new Error('no node');
-    NSTOP.groups = [g];
-    return nsEach(g.nodes.slice(0, 2), 2, n =>
-      nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList', { cityCode:NS_CITY, nodeId:n.id, numOfRows:20 })
-        .then(list => { n.live = list.length; }).catch(() => {}));
-  }).then(() => {
-    NSTOP.groups[0].live = NSTOP.groups[0].nodes.some(n => n.live > 0);
-    nstopLoad(false);
-    nstopStart();
+  const names = st.hub ? st.hub.ns : [st.nm];
+  const group = () => {
+    if (NSTOP.all && NSTOP.all.length)
+      return Promise.resolve(st.hub ? nsHubGroup(NSTOP.all, st.hub) : nsStopGroup(NSTOP.all, st));
+    return nsLookupGroup(names, label).then(g => g || nsStops().then(all => {
+      NSTOP.all = all;
+      return st.hub ? nsHubGroup(NSTOP.all, st.hub) : nsStopGroup(NSTOP.all, st);
+    }));
+  };
+  group().then(g => {
+    if (!g || !g.nodes.length) throw new Error('no node');
+    nsUseGroup(g);
   }).catch(() => {
     nsBar('정류장 정보를 불러오지 못했습니다', true);
     if (box) box.innerHTML = '<p class="nstop-empty">정류장 정보를 불러오지 못했습니다. '
@@ -3126,23 +3183,28 @@ function nsSearchPaint(){
   const sr = document.getElementById('nstopSr');
   const q = document.getElementById('nstopQ');
   if (!sr || !q) return;
-  if (!nsNorm(q.value)){ sr.classList.remove('on'); sr.innerHTML = ''; return; }
-  const paint = all => {
-    const list = nsFindList(all, q.value);
-    if (!list.length){
-      sr.innerHTML = '<li class="nsmsg">‘' + nsEsc(q.value) + '’ 이름의 정류장이 없습니다. 다른 낱말로 찾아보세요.</li>';
-      sr.classList.add('on');
-      return;
-    }
-    sr.innerHTML = list.map(s => '<li><button type="button" data-ns-stop="' + nsEsc(s.id) + '">'
-      + '<b>' + nsEsc(s.nm) + '</b><span>' + (s.no ? 'No. ' + nsEsc(s.no) : '') + '</span></button></li>').join('');
-    sr.classList.add('on');
-  };
-  if (NSTOP.all && NSTOP.all.length) return paint(NSTOP.all);
-  sr.innerHTML = '<li class="nsmsg">정류장 목록을 불러오는 중…</li>';
+  const v = q.value.trim();
+  if (!nsNorm(v)){ sr.classList.remove('on'); sr.innerHTML = ''; NSTOP.srList = []; return; }
+  sr.innerHTML = '<li class="nsmsg">정류장을 찾는 중…</li>';
   sr.classList.add('on');
-  nsStops().then(all => { NSTOP.all = all; if (q.value) paint(all); })
-    .catch(() => { sr.innerHTML = '<li class="nsmsg">정류장 목록을 불러오지 못했습니다. 잠시 뒤 다시 입력해 주세요.</li>'; });
+  if (NSTOP.srTimer) clearTimeout(NSTOP.srTimer);
+  NSTOP.srTimer = setTimeout(() => {
+    nsStopsByName(v).then(list => {
+      if (q.value.trim() !== v) return;   /* 그 사이 다른 글자를 쳤으면 결과를 버린다 */
+      const hit = list.slice(0, 8);
+      NSTOP.srList = hit;
+      if (!hit.length){
+        sr.innerHTML = '<li class="nsmsg">‘' + nsEsc(v) + '’ 이름의 정류장이 없습니다. 다른 낱말로 찾아보세요.</li>';
+        sr.classList.add('on');
+        return;
+      }
+      sr.innerHTML = hit.map(s => '<li><button type="button" data-ns-stop="' + nsEsc(s.id) + '">'
+        + '<b>' + nsEsc(s.nm) + '</b><span>' + (s.no ? 'No. ' + nsEsc(s.no) : '') + '</span></button></li>').join('');
+      sr.classList.add('on');
+    }).catch(() => {
+      sr.innerHTML = '<li class="nsmsg">정류장 목록을 불러오지 못했습니다. 잠시 뒤 다시 입력해 주세요.</li>';
+    });
+  }, 280);
 }
 function nsSearchClose(){
   const sr = document.getElementById('nstopSr');
@@ -3420,7 +3482,11 @@ function nsStopTop3(nodeId){
     const bis = both[0], rts = both[1];
     const seen = {}, routes = [];
     rts.forEach(r => { const id = String(r.routeid || ''); if (!id || seen[id]) return; seen[id] = 1; routes.push(r); });
-    const use = routes.slice(0, 16);
+    /* 방면 라벨·GPS 보완은 지금 도착 예정인 버스의 노선만 본다(최대 3개) — TAGO 호출 수를 줄인다 */
+    const wantIds = {};
+    bis.forEach(b => { const id = String(b.routeid || ''); if (id) wantIds[id] = 1; });
+    const picked = routes.filter(r => wantIds[String(r.routeid)]);
+    const use = (picked.length ? picked : routes).slice(0, 3);
     return nsEach(use, 4, r => nsRouteStops(r.routeid).then(st => {
       let i = -1;
       for (let k = 0; k < st.length; k++){ if (st[k].nodeid === nodeId){ i = k; break; } }
@@ -3445,10 +3511,18 @@ function nsStopTop3(nodeId){
         out.push({ no:no, min:Math.max(0, Math.round(sec / 60)), stops:isFinite(stops) ? stops : null,
           src:'bis', routeId:String(it.routeid || ''), at:'', dest:String(it.routeDestNm || '') });
       });
+      const brief = {
+        items: out.slice(0, 3),
+        dirLabel: nexts[0] ? (nexts[0] + ' 방면') : (ends[0] ? (ends[0] + ' 방면') : ''),
+        routes: routes.slice(0, 24).map(r => ({ no:String(r.routeno), id:String(r.routeid) })),
+        count: routes.length
+      };
+      /* BIS 도착정보가 3건 이상이면 그대로 쓴다 — 실시간 GPS 위치 조회(노선마다 1회)를 건너뛰어 응답을 빠르게 */
+      if (out.length >= 3){ out.sort((a, b) => a.min - b.min); brief.items = out.slice(0, 3); return brief; }
       const bisRid = {}, bisNo = {};
       out.forEach(x => { if (x.routeId) bisRid[x.routeId] = 1; bisNo[x.no] = 1; });
-      return nsEach(infos.filter(x => x.ord > 0), 4, x =>
-        nsItems('BusLcInfoInqireService/getRouteAcctoBusLcList', { routeId:x.r.routeid, numOfRows:40 }).then(locs => {
+      return nsEach(infos.filter(x => x.ord > 0).slice(0, 8), 4, x =>
+        nsItems('BusLcInfoInqireService/getRouteAcctoBusLcList', { cityCode:NS_CITY, routeId:x.r.routeid, numOfRows:40 }).then(locs => {
           const list = [];
           locs.forEach(b => {
             const o = Number(b.nodeord);
@@ -3563,7 +3637,7 @@ function nstopBind(){
       const b = e.target.closest('[data-ns-stop]');
       if (!b) return;
       const id = b.getAttribute('data-ns-stop');
-      const st = (NSTOP.all || []).filter(s => s.id === id)[0];
+      const st = (NSTOP.srList || []).filter(s => s.id === id)[0] || (NSTOP.all || []).filter(s => s.id === id)[0];
       if (!st) return;
       nsSearchClose();
       if (q){ q.value = ''; q.setAttribute('aria-expanded', 'false'); }
@@ -3734,7 +3808,7 @@ function bmOpen(no){
   bmStops.innerHTML = '<li><span class="sq"></span><span class="snm">정류장을 불러오는 중…</span><span class="sno"></span></li>';
   bmList.innerHTML = '';
   loadRoutes().then(rs => {
-    const r = rs.routes.find(x => x.no === no);
+    const r = rs.routes.find(x => x.no === no) || rs.routes.find(x => rnKey(x.no) === rnKey(no));
     if (!r) return bmDynRoute(no);
     bmSub.textContent = r.type || '시내버스';
     bmKakao.href = (r.k || ('https://map.kakao.com/?q=' + encodeURIComponent(no + '번버스 군산')));
@@ -3746,8 +3820,9 @@ function bmOpen(no){
 }
 /* 정적 routes.json에 없는 노선 → TAGO에서 정류장·방향을 즉석 조회 (111·732 등) */
 const BM_API = 'https://seosan-bus.aitalk-private.workers.dev/';
+const BM_CITY = '35020';   /* 국토부 TAGO · 군산시 */
 function bmTago(p){
-  return fetch(BM_API + '?path=' + p + '&_=' + Date.now(), { cache: 'no-store' })
+  return fetch(BM_API + '?path=' + (/(^|&)cityCode=/.test(p) ? p : (p + '&cityCode=' + BM_CITY)) + '&_=' + Date.now(), { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
 function bmItems(j){
@@ -3830,13 +3905,12 @@ function ensureMap(){
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, attribution: '© OpenStreetMap'
   }).addTo(_map);
-  _map.setView([36.784, 126.452], 11);
+  _map.setView([35.9674, 126.7368], 12);
   setTimeout(() => { if (_map) _map.invalidateSize(); }, 120);
   return _map;
 }
 /* ── 노선도 모달: TAGO 실시간 버스 위치 (15초 자동 갱신) ───────────── */
-const RLOC = { api: 'https://seosan-bus.aitalk-private.workers.dev/?action=loc&routeNo=',
-  path: 'https://seosan-bus.aitalk-private.workers.dev/?path=',
+const RLOC = { path: 'https://seosan-bus.aitalk-private.workers.dev/?path=', rn: {},
   timer: null, seq: 0, no: null, layer: null, droute: null, dynKey: null, viewKey: null, stops: {} };
 const rlEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 function rlStop(){
@@ -3864,7 +3938,7 @@ function rlStops(rid){
   if (!rid) return Promise.resolve(null);
   const hit = RLOC.stops[rid];
   if (hit) return hit;
-  const p = fetch(RLOC.path + 'BusRouteInfoInqireService/getRouteAcctoThrghSttnList&routeId=' + encodeURIComponent(rid) + '&numOfRows=300&pageNo=1&_=' + Date.now(), { cache: 'no-store' })
+  const p = fetch(RLOC.path + 'BusRouteInfoInqireService/getRouteAcctoThrghSttnList&cityCode=' + NS_CITY + '&routeId=' + encodeURIComponent(rid) + '&numOfRows=300&pageNo=1&_=' + Date.now(), { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(j => bmItems(j).map(s => ({ ord: Math.round(+s.nodeord), nm: String(s.nodenm || ''), lat: +s.gpslati, lng: +s.gpslong, id: s.nodeid }))
       .filter(s => isFinite(s.lat) && isFinite(s.lng) && isFinite(s.ord)).sort((a, b) => a.ord - b.ord))
@@ -3971,14 +4045,50 @@ function rlRender(items, byId){
     rlStatus('none', '현재 운행 중인 버스가 없습니다 (배차 대기 중) <span style="color:#8a948d">· TAGO 실시간 위치</span>', '');
   }
 }
+/* 노선번호 → TAGO routeId 목록 (군산) — 12시간 캐시. 실시간 위치 조회에 쓴다. */
+function rlRoutes(no){
+  const key = 'gunsan_rn_' + no;
+  if (RLOC.rn[key]) return RLOC.rn[key];
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw){
+      const o = JSON.parse(raw);
+      if (o && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000){
+        RLOC.rn[key] = Promise.resolve(o.v);
+        return RLOC.rn[key];
+      }
+    }
+  } catch(e){}
+  RLOC.rn[key] = nsItems('BusRouteInfoInqireService/getRouteNoList', { cityCode:NS_CITY, routeNo:no, numOfRows:20 })
+    .then(list => list.filter(x => String(x.routeno) === String(no))
+      .map(x => ({ id:String(x.routeid || ''), s:String(x.startnodenm || ''), e:String(x.endnodenm || '') }))
+      .filter(x => x.id))
+    .then(v => {
+      if (v.length){ try { localStorage.setItem(key, JSON.stringify({ t:Date.now(), v:v })); } catch(e){} }
+      return v;
+    });
+  RLOC.rn[key].catch(() => { delete RLOC.rn[key]; });
+  return RLOC.rn[key];
+}
 function rlLoad(no){
   if (!RM.on || RM.no !== no) return;
   const seq = ++RLOC.seq;
-  fetch(RLOC.api + encodeURIComponent(no) + '&_=' + Date.now(), { cache: 'no-store' })
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(j => {
+  rlRoutes(no).then(rts => {
+    if (seq !== RLOC.seq || !RM.on || RM.no !== no) return;
+    if (!rts.length){ rlRender([], null); return; }
+    return nsEach(rts, 4, r =>
+      nsItems('BusLcInfoInqireService/getRouteAcctoBusLcList', { cityCode:NS_CITY, routeId:r.id, numOfRows:40 })
+        .then(list => list.map(b => ({ gpslati:b.gpslati, gpslong:b.gpslong, nodeid:b.nodeid, nodenm:b.nodenm,
+          nodeord:b.nodeord, routenm:(b.routenm == null ? no : b.routenm), routetp:b.routetp, vehicleno:b.vehicleno,
+          routeid:r.id, startnodenm:r.s, endnodenm:r.e })))
+        .catch(() => [])
+    ).then(groups => {
       if (seq !== RLOC.seq || !RM.on || RM.no !== no) return;
-      const items = Array.isArray(j && j.items) ? j.items : [];
+      const done = (groups || []).filter(g => Array.isArray(g));
+      /* 모든 노선 조회가 실패(TAGO 요청 제한 등)했으면 '운행 없음'이 아니라 오류로 알린다 */
+      if (!done.length) throw new Error('tago');
+      const items = [];
+      done.forEach(g => g.forEach(b => items.push(b)));
       if (!items.length){ rlRender(items, null); return; }
       const ids = [];
       items.forEach(it => { const id = String(it.routeid || ''); if (id && ids.indexOf(id) < 0) ids.push(id); });
@@ -3989,12 +4099,12 @@ function rlLoad(no){
         rlRender(items, byId);
         rlLiveRoute(list.filter(Boolean));
       });
-    })
-    .catch(() => {
-      if (seq !== RLOC.seq || !RM.on || RM.no !== no) return;
-      if (RLOC.layer) RLOC.layer.clearLayers();
-      rlStatus('err', '실시간 버스 위치를 불러오지 못했습니다 <span style="color:#9c7226">· 잠시 후 다시 시도합니다</span>', '');
     });
+  }).catch(() => {
+    if (seq !== RLOC.seq || !RM.on || RM.no !== no) return;
+    if (RLOC.layer) RLOC.layer.clearLayers();
+    rlStatus('err', '실시간 버스 위치를 불러오지 못했습니다 <span style="color:#9c7226">· 잠시 후 다시 시도합니다</span>', '');
+  });
 }
 function rlStart(no){
   rlStop();
